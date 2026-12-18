@@ -6,20 +6,52 @@
     <title>탈범 어게인 통합 안내</title>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
     <style>
-        body { font-family: sans-serif; margin: 16px; background: #f5f6f8; color: #222; }
-        .card { background: #fff; padding: 16px; border-radius: 10px; margin-bottom: 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
-        img { max-width: 100%; height: auto; border-radius: 6px; display: block; margin-bottom: 12px; }
-        .table-wrap { overflow-x: auto; }
-        table { border-collapse: collapse; width: 100%; font-size: 13px; }
-        th, td { border: 1px solid #ddd; padding: 8px; white-space: nowrap; }
-        th { background: #f0f2f5; }
-        h3 { margin: 16px 0 8px; }
+        * { box-sizing: border-box; }
+        html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+            margin: 0; padding: 12px; background: #f5f6f8; color: #222;
+        }
+        .wrap { max-width: 1100px; margin: 0 auto; }
+        .card {
+            background: #fff; padding: 14px; border-radius: 10px; margin-bottom: 14px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+        }
+        h2 { font-size: 1.15rem; margin: 0 0 10px; }
+        h3 { font-size: 1rem; margin: 14px 0 8px; }
+        h3:first-of-type { margin-top: 0; }
+
+        /* 조직도: 화면 너비에 맞추고, 누르면 큰 그림으로 열림(휴대폰에서 확대해서 보기) */
+        .org-link { display: block; }
+        #org-img { width: 100%; max-width: 900px; height: auto; display: block; margin: 0 auto; border-radius: 6px; }
+        .hint { font-size: 12px; color: #777; margin: 6px 0 0; text-align: center; }
+
+        /* 표: 카드 안에서 위아래·좌우로 스크롤 (화면 높이의 65%까지) */
+        .table-wrap {
+            max-height: 65vh; overflow: auto; -webkit-overflow-scrolling: touch;
+            border: 1px solid #e3e5e8; border-radius: 6px;
+        }
+        table { border-collapse: collapse; min-width: 100%; font-size: 13px; }
+        th, td { border: 1px solid #e3e5e8; padding: 7px 9px; white-space: nowrap; }
+        tr:nth-child(even) td { background: #fafbfc; }
+
+        @media (max-width: 600px) {
+            body { padding: 8px; }
+            .card { padding: 10px; }
+            table { font-size: 12px; }
+            th, td { padding: 6px 7px; }
+            .table-wrap { max-height: 60vh; }
+        }
     </style>
 </head>
 <body>
+<div class="wrap">
     <div class="card">
         <h2>조직도</h2>
-        <img id="org-img" alt="조직도">
+        <a id="org-link" class="org-link" target="_blank" rel="noopener">
+            <img id="org-img" alt="조직도">
+        </a>
+        <p class="hint" id="org-hint">그림을 누르면 크게 볼 수 있어요.</p>
         <div id="org-msg"></div>
     </div>
 
@@ -27,71 +59,75 @@
         <h2>명단 및 회비내역</h2>
         <div id="excel-view">불러오는 중...</div>
     </div>
+</div>
 
-    <script>
-        // 저장소에 올라간 실제 파일 이름
-        const IMAGE_NAME = '탈범 조직도.png';
-        const EXCEL_NAME = '탈범_명단_회비내역.xlsx';
+<script>
+    // 저장소에 올라간 실제 파일 이름
+    const IMAGE_NAME = '탈범 조직도.png';
+    const EXCEL_NAME = '탈범_명단_회비내역.xlsx';
 
-        // 맥에서 올린 한글 파일은 글자 조합 방식(NFC/NFD)이 달라 못 찾을 수 있어 두 가지를 모두 시도
-        function candidates(name) {
-            const list = [name.normalize('NFC'), name.normalize('NFD')];
-            return list.filter((v, i) => list.indexOf(v) === i)
-                       .map((n) => './' + encodeURIComponent(n));
+    // 맥에서 올린 한글 파일은 글자 조합 방식(NFC/NFD)이 달라 못 찾을 수 있어 두 가지를 모두 시도
+    function candidates(name) {
+        const list = [name.normalize('NFC'), name.normalize('NFD')];
+        return list.filter((v, i) => list.indexOf(v) === i)
+                   .map((n) => './' + encodeURIComponent(n));
+    }
+
+    // 조직도 이미지
+    (function () {
+        const img = document.getElementById('org-img');
+        const link = document.getElementById('org-link');
+        const urls = candidates(IMAGE_NAME);
+        let i = 0;
+        img.onload = function () { link.href = img.src; };
+        img.onerror = function () {
+            i++;
+            if (i < urls.length) { img.src = urls[i]; }
+            else {
+                link.style.display = 'none';
+                document.getElementById('org-hint').style.display = 'none';
+                document.getElementById('org-msg').textContent = '조직도 이미지를 찾을 수 없습니다.';
+            }
+        };
+        img.src = urls[0];
+    })();
+
+    // 엑셀 명단
+    (async function () {
+        const view = document.getElementById('excel-view');
+        if (location.protocol === 'file:') {
+            view.textContent = '파일을 더블클릭해 연 상태에서는 엑셀을 불러올 수 없어요. GitHub Pages 주소(https://...)로 접속하세요.';
+            return;
         }
-
-        // 조직도 이미지
-        (function () {
-            const img = document.getElementById('org-img');
-            const urls = candidates(IMAGE_NAME);
-            let i = 0;
-            img.onerror = function () {
-                i++;
-                if (i < urls.length) { img.src = urls[i]; }
-                else {
-                    img.style.display = 'none';
-                    document.getElementById('org-msg').textContent = '조직도 이미지를 찾을 수 없습니다.';
-                }
-            };
-            img.src = urls[0];
-        })();
-
-        // 엑셀 명단
-        (async function () {
-            const view = document.getElementById('excel-view');
-            if (location.protocol === 'file:') {
-                view.textContent = '파일을 더블클릭해 연 상태에서는 엑셀을 불러올 수 없어요. GitHub Pages 주소(https://...)로 접속하세요.';
-                return;
+        try {
+            let buf = null;
+            for (const url of candidates(EXCEL_NAME)) {
+                const res = await fetch(url);
+                if (res.ok) { buf = await res.arrayBuffer(); break; }
             }
-            try {
-                let buf = null;
-                for (const url of candidates(EXCEL_NAME)) {
-                    const res = await fetch(url);
-                    if (res.ok) { buf = await res.arrayBuffer(); break; }
-                }
-                if (!buf) throw new Error('엑셀 파일(' + EXCEL_NAME + ')을 찾을 수 없습니다.');
-                const wb = XLSX.read(buf, { type: 'array' });
+            if (!buf) throw new Error('엑셀 파일(' + EXCEL_NAME + ')을 찾을 수 없습니다.');
+            const wb = XLSX.read(buf, { type: 'array' });
 
-                // Numbers 가 맨 앞에 붙이는 안내 시트("이 문서는 Numbers에서 내보낸 문서입니다")는 건너뜀
-                const names = wb.SheetNames.filter((n) => {
-                    const a1 = wb.Sheets[n]['A1'];
-                    return !(a1 && String(a1.v).startsWith('이 문서는 Numbers'));
-                });
+            // Numbers 가 맨 앞에 붙이는 안내 시트는 건너뜀
+            const names = wb.SheetNames.filter((n) => {
+                const a1 = wb.Sheets[n]['A1'];
+                return !(a1 && String(a1.v).startsWith('이 문서는 Numbers'));
+            });
 
-                view.innerHTML = '';
-                names.forEach((n) => {
-                    const title = document.createElement('h3');
-                    title.textContent = n;
-                    const box = document.createElement('div');
-                    box.className = 'table-wrap';
-                    box.innerHTML = XLSX.utils.sheet_to_html(wb.Sheets[n]);
-                    view.appendChild(title);
-                    view.appendChild(box);
-                });
-            } catch (err) {
-                view.textContent = '명단을 불러오지 못했습니다: ' + err.message;
-            }
-        })();
-    </script>
+            view.innerHTML = '';
+            names.forEach((n) => {
+                const title = document.createElement('h3');
+                title.textContent = n;
+                const box = document.createElement('div');
+                box.className = 'table-wrap';
+                box.innerHTML = XLSX.utils.sheet_to_html(wb.Sheets[n], { header: '', footer: '' });
+                view.appendChild(title);
+                view.appendChild(box);
+            });
+        } catch (err) {
+            view.textContent = '명단을 불러오지 못했습니다: ' + err.message;
+        }
+    })();
+</script>
 </body>
 </html>
