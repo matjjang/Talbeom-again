@@ -3,8 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>탈범 어게인 통합 안내</title>
+    <title>탈범 통합 숙지 사항 안내</title>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <style>
         * { box-sizing: border-box; }
         html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
@@ -35,6 +36,12 @@
         th, td { border: 1px solid #e3e5e8; padding: 7px 9px; white-space: nowrap; }
         tr:nth-child(even) td { background: #fafbfc; }
 
+        /* 회칙: 카드 안에서 위아래로 스크롤, 각 쪽은 화면 너비에 맞춤 */
+        .rules-box { max-height: 70vh; overflow-y: auto; -webkit-overflow-scrolling: touch; background: #eceef1; border-radius: 6px; padding: 6px; }
+        .rules-box canvas { display: block; width: 100%; height: auto; background: #fff; margin: 0 auto 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.15); }
+        .hint.left { text-align: left; margin: 0 0 8px; }
+        .hint a { color: #1a5fb4; }
+
         @media (max-width: 600px) {
             body { padding: 8px; }
             .card { padding: 10px; }
@@ -46,6 +53,12 @@
 </head>
 <body>
 <div class="wrap">
+    <div class="card">
+        <h2>회칙</h2>
+        <p class="hint left" id="rules-links"></p>
+        <div id="rules-view" class="rules-box">불러오는 중...</div>
+    </div>
+
     <div class="card">
         <h2>조직도</h2>
         <a id="org-link" class="org-link" target="_blank" rel="noopener">
@@ -64,7 +77,8 @@
 <script>
     // 저장소에 올라간 실제 파일 이름
     const IMAGE_NAME = '탈범 조직도.png';
-    const EXCEL_NAME = '탈범_명단_excel.xlsx';
+    const EXCEL_NAME = '탈범_명단_회비내역.xlsx';
+    const RULES_NAME = '탈범_어게인_골프회_회칙.pdf';
 
     // 맥에서 올린 한글 파일은 글자 조합 방식(NFC/NFD)이 달라 못 찾을 수 있어 두 가지를 모두 시도
     function candidates(name) {
@@ -72,6 +86,58 @@
         return list.filter((v, i) => list.indexOf(v) === i)
                    .map((n) => './' + encodeURIComponent(n));
     }
+
+
+    // 회칙 PDF: 각 쪽을 그림으로 그려서 보여줌 (휴대폰에서는 PDF를 그대로 끼우면 첫 쪽만 나오는 경우가 많음)
+    (async function () {
+        const box = document.getElementById('rules-view');
+        const links = document.getElementById('rules-links');
+        try {
+            if (location.protocol === 'file:') throw new Error('파일로 직접 열면 볼 수 없어요. 웹 주소(https://...)로 접속하세요.');
+            if (typeof pdfjsLib === 'undefined') throw new Error('PDF 보기 라이브러리를 불러오지 못했습니다.');
+            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+            let data = null, url = null;
+            for (const u of candidates(RULES_NAME)) {
+                const res = await fetch(u, { cache: 'no-store' });
+                if (res.ok) { data = await res.arrayBuffer(); url = u; break; }
+            }
+            if (!data) throw new Error('회칙 파일(' + RULES_NAME + ')을 찾을 수 없습니다.');
+
+            links.innerHTML = '<a href="' + url + '" target="_blank" rel="noopener">PDF 새 탭에서 열기 / 내려받기</a>';
+            const pdf = await pdfjsLib.getDocument({ data: data }).promise;
+
+            async function draw() {
+                const width = Math.max(box.clientWidth - 12, 280);
+                const ratio = Math.min(window.devicePixelRatio || 1, 2);
+                const frag = document.createDocumentFragment();
+                for (let n = 1; n <= pdf.numPages; n++) {
+                    const page = await pdf.getPage(n);
+                    const base = page.getViewport({ scale: 1 });
+                    const viewport = page.getViewport({ scale: (width / base.width) * ratio });
+                    const canvas = document.createElement('canvas');
+                    canvas.width = viewport.width;
+                    canvas.height = viewport.height;
+                    await page.render({ canvasContext: canvas.getContext('2d'), viewport: viewport }).promise;
+                    frag.appendChild(canvas);
+                }
+                box.innerHTML = '';
+                box.appendChild(frag);
+            }
+            await draw();
+
+            // 화면 너비가 바뀌면(휴대폰 회전 등) 다시 그림
+            let timer = null, lastW = box.clientWidth;
+            window.addEventListener('resize', function () {
+                clearTimeout(timer);
+                timer = setTimeout(function () {
+                    if (Math.abs(box.clientWidth - lastW) > 40) { lastW = box.clientWidth; draw(); }
+                }, 300);
+            });
+        } catch (err) {
+            box.textContent = '회칙을 불러오지 못했습니다: ' + err.message;
+        }
+    })();
 
     // 조직도 이미지
     (function () {
@@ -102,7 +168,7 @@
         try {
             let buf = null;
             for (const url of candidates(EXCEL_NAME)) {
-                const res = await fetch(url);
+                const res = await fetch(url, { cache: 'no-store' });
                 if (res.ok) { buf = await res.arrayBuffer(); break; }
             }
             if (!buf) throw new Error('엑셀 파일(' + EXCEL_NAME + ')을 찾을 수 없습니다.');
