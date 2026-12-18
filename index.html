@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>탈범 통합 숙지 사항 안내</title>
+    <title>탈범 어게인 통합 안내</title>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <style>
@@ -18,8 +18,10 @@
             background: #fff; padding: 14px; border-radius: 10px; margin-bottom: 14px;
             box-shadow: 0 1px 4px rgba(0,0,0,0.08);
         }
-        h2 { font-size: 1.15rem; margin: 0 0 10px; }
-        h3 { font-size: 1rem; margin: 14px 0 8px; }
+        .page-title { text-align: center; font-size: 1.4rem; margin: 8px 0 16px; }
+        h2 { font-size: 1.15rem; margin: 0 0 10px; text-align: center; }
+        h3 { font-size: 1rem; margin: 14px 0 8px; text-align: center; }
+        #excel-view, #org-msg { text-align: center; }
         h3:first-of-type { margin-top: 0; }
 
         /* 조직도: 화면 너비에 맞추고, 누르면 큰 그림으로 열림(휴대폰에서 확대해서 보기) */
@@ -32,14 +34,14 @@
             max-height: 65vh; overflow: auto; -webkit-overflow-scrolling: touch;
             border: 1px solid #e3e5e8; border-radius: 6px;
         }
-        table { border-collapse: collapse; min-width: 100%; font-size: 13px; }
-        th, td { border: 1px solid #e3e5e8; padding: 7px 9px; white-space: nowrap; }
+        table { border-collapse: collapse; min-width: 100%; margin: 0 auto; font-size: 13px; }
+        th, td { border: 1px solid #e3e5e8; padding: 7px 9px; white-space: nowrap; text-align: center; }
         tr:nth-child(even) td { background: #fafbfc; }
 
         /* 회칙: 카드 안에서 위아래로 스크롤, 각 쪽은 화면 너비에 맞춤 */
         .rules-box { max-height: 70vh; overflow-y: auto; -webkit-overflow-scrolling: touch; background: #eceef1; border-radius: 6px; padding: 6px; }
         .rules-box canvas { display: block; width: 100%; height: auto; background: #fff; margin: 0 auto 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.15); }
-        .hint.left { text-align: left; margin: 0 0 8px; }
+        .hint.left { text-align: center; margin: 0 0 8px; }
         .hint a { color: #1a5fb4; }
 
         @media (max-width: 600px) {
@@ -53,6 +55,8 @@
 </head>
 <body>
 <div class="wrap">
+    <h1 class="page-title">탈범 통합 숙지 사항</h1>
+
     <div class="card">
         <h2>회칙</h2>
         <p class="hint left" id="rules-links"></p>
@@ -69,7 +73,7 @@
     </div>
 
     <div class="card">
-        <h2>명단 및 회비내역</h2>
+        <h2>명단 및 총원</h2>
         <div id="excel-view">불러오는 중...</div>
     </div>
 </div>
@@ -77,8 +81,10 @@
 <script>
     // 저장소에 올라간 실제 파일 이름
     const IMAGE_NAME = '탈범 조직도.png';
-    const EXCEL_NAME = '탈범_명단_excel.xlsx';
+    const EXCEL_NAME = '탈범_명단_회비내역.xlsx';
     const RULES_NAME = '탈범_어게인_골프회_회칙.pdf';
+    // 화면에 보여줄 엑셀 시트 이름. 개인별 명단까지 보이려면 '회원명단_회비내역'을 목록에 추가하세요.
+    const SHOW_SHEETS = ['요약_통계'];
 
     // 맥에서 올린 한글 파일은 글자 조합 방식(NFC/NFD)이 달라 못 찾을 수 있어 두 가지를 모두 시도
     function candidates(name) {
@@ -174,11 +180,11 @@
             if (!buf) throw new Error('엑셀 파일(' + EXCEL_NAME + ')을 찾을 수 없습니다.');
             const wb = XLSX.read(buf, { type: 'array' });
 
-            // Numbers 가 맨 앞에 붙이는 안내 시트는 건너뜀
-            const names = wb.SheetNames.filter((n) => {
-                const a1 = wb.Sheets[n]['A1'];
-                return !(a1 && String(a1.v).startsWith('이 문서는 Numbers'));
-            });
+            // 정해 둔 시트만 표시 (Numbers 가 내보낼 때 맨 앞에 붙이는 '내보내기 요약' 시트는 자동으로 제외됨)
+            const names = wb.SheetNames.filter((n) => SHOW_SHEETS.includes(n));
+            if (!names.length) {
+                throw new Error('표시할 시트(' + SHOW_SHEETS.join(', ') + ')를 찾을 수 없습니다. 엑셀의 시트 이름: ' + wb.SheetNames.join(', '));
+            }
 
             view.innerHTML = '';
             names.forEach((n) => {
