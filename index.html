@@ -6,6 +6,7 @@
     <title>탈범 어게인 통합 안내</title>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
     <style>
         * { box-sizing: border-box; }
         html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
@@ -44,6 +45,19 @@
         .hint.left { text-align: center; margin: 0 0 8px; }
         .hint a { color: #1a5fb4; }
 
+
+        /* 회의록(마크다운) */
+        .minutes-box { max-height: 75vh; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 4px 8px; line-height: 1.65; font-size: 14px; }
+        .minutes-box h1 { font-size: 1.2rem; text-align: center; margin: 6px 0 10px; }
+        .minutes-box h2 { text-align: left; border-bottom: 2px solid #e3e5e8; padding-bottom: 4px; margin: 22px 0 10px; }
+        .minutes-box h3 { text-align: left; margin: 16px 0 6px; }
+        .minutes-box p { margin: 6px 0; }
+        .minutes-box ul, .minutes-box ol { margin: 6px 0; padding-left: 22px; }
+        .minutes-box .table-wrap { max-height: none; margin: 8px 0; }
+        .minutes-box th, .minutes-box td { white-space: normal; text-align: left; vertical-align: top; }
+        .minutes-box th { background: #f0f2f5; }
+        .minutes-box a { color: #1a5fb4; }
+
         @media (max-width: 600px) {
             body { padding: 8px; }
             .card { padding: 10px; }
@@ -76,6 +90,12 @@
         <h2>명단 및 요약</h2>
         <div id="excel-view">불러오는 중...</div>
     </div>
+
+    <div class="card">
+        <h2>운영 회의록</h2>
+        <p class="hint left" id="minutes-links"></p>
+        <div id="minutes-view" class="minutes-box">불러오는 중...</div>
+    </div>
 </div>
 
 <script>
@@ -83,6 +103,7 @@
     const IMAGE_NAME = '탈범 조직도.png';
     const EXCEL_NAME = '탈범_명단_excel.xlsx';
     const RULES_NAME = '탈범_어게인_골프회_회칙.pdf';
+    const MINUTES_NAME = '2027-탈범-운영-회의록-1차.md';
     // 화면에 보여줄 엑셀 시트 이름. 개인별 명단까지 보이려면 '회원명단_회비내역'을 목록에 추가하세요.
     const SHOW_SHEETS = ['회원명단_회비내역', '요약_통계'];
 
@@ -198,6 +219,35 @@
             });
         } catch (err) {
             view.textContent = '명단을 불러오지 못했습니다: ' + err.message;
+        }
+    })();
+
+    // 운영 회의록 (마크다운 파일을 불러와 표·제목 서식으로 표시)
+    (async function () {
+        const view = document.getElementById('minutes-view');
+        const links = document.getElementById('minutes-links');
+        try {
+            if (location.protocol === 'file:') throw new Error('웹 주소(https://...)로 접속하세요.');
+            if (typeof marked === 'undefined') throw new Error('문서 변환 라이브러리를 불러오지 못했습니다.');
+            let text = null, url = null;
+            for (const u of candidates(MINUTES_NAME)) {
+                const res = await fetch(u, { cache: 'no-store' });
+                if (res.ok) { text = await res.text(); url = u; break; }
+            }
+            if (text === null) throw new Error('회의록 파일(' + MINUTES_NAME + ')을 찾을 수 없습니다.');
+            links.innerHTML = '<a href="' + url + '" target="_blank" rel="noopener">원문 파일 열기</a>';
+            view.innerHTML = marked.parse(text);
+            // 표는 좁은 화면에서 좌우로 스크롤되도록 감쌈
+            view.querySelectorAll('table').forEach(function (t) {
+                const w = document.createElement('div');
+                w.className = 'table-wrap';
+                t.parentNode.insertBefore(w, t);
+                w.appendChild(t);
+            });
+            // 본문 링크는 새 탭에서 열기
+            view.querySelectorAll('a').forEach(function (a) { a.target = '_blank'; a.rel = 'noopener'; });
+        } catch (err) {
+            view.textContent = '회의록을 불러오지 못했습니다: ' + err.message;
         }
     })();
 </script>
